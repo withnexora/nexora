@@ -6,6 +6,7 @@ import { canAdminConfirmPayment, getManualTransferReviewQueue } from "./transfer
 import { getAdminAccessMessage } from "./admin-access-state.js";
 import { canCancelPendingOrder, cancellationReason } from "./order-cancellation.js";
 import { normalizeProductGallery, productGalleryUrls } from "./product-gallery.js";
+import { NEXORA_VERSION, NEXORA_GITHUB_REPOSITORY } from "./nexora-version.js";
 import "./admin-transfer-payments.css";
 import "./admin-product-gallery.css";
 import "./admin-order-action-labels.css";
@@ -29,7 +30,7 @@ const isRevenueOrder = order => REVENUE_STATUSES.has(order?.status) && Number(or
 
 const state = {
   user: null, role: "customer", isAdmin: false, roleDefinitions: [], capabilities: {}, products: [], productImages: [], editingProductGallery: [], orders: [], archivedOrders: [], saleUsageOrders: [], settings: null, pages: [], faqs: [], shops: [], saleCampaigns: [], deferredWorkItems: [],
-  fulfillmentFilter: "all", paymentFilter: "all", orderQuery: "", carrierFilter: "all", archivedOrderQuery: "", saleUsageCampaignId: "", deferredWorkQuery: "", deferredWorkStatus: "all", deferredWorkPriority: "all", pendingOrderAction: null, activeOrderId: null, editingProductId: null, editingFaqId: null, editingShopId: null, editingSaleCampaignId: null, editingDeferredWorkId: null,
+  fulfillmentFilter: "all", paymentFilter: "all", orderQuery: "", carrierFilter: "all", archivedOrderQuery: "", saleUsageCampaignId: "", deferredWorkQuery: "", deferredWorkStatus: "all", deferredWorkPriority: "all", aboutLoaded: false, aboutLoading: false, pendingOrderAction: null, activeOrderId: null, editingProductId: null, editingFaqId: null, editingShopId: null, editingSaleCampaignId: null, editingDeferredWorkId: null,
 };
 let clearingExpiredAdminSession = false;
 
@@ -39,7 +40,7 @@ const els = {
   metricRevenue: $("#metricRevenue"), metricOrders: $("#metricOrders"), metricProducts: $("#metricProducts"), metricPending: $("#metricPending"), metricSale: $("#metricSale"), recentOrders: $("#recentOrdersBody"),
   productCount: $("#adminProductCount"), productSearch: $("#adminProductSearch"), productsBody: $("#productsTableBody"), newProduct: $("#newProductButton"),
   refreshOrders: $("#refreshOrdersButton"), ordersBody: $("#ordersTableBody"), fulfillmentFilters: $("#orderFulfillmentFilters"), paymentFilter: $("#orderPaymentFilter"),
-  settingsForm: $("#settingsForm"), pageForm: $("#pageForm"), pageSelect: $("#pageSelect"), faqBody: $("#faqTableBody"), faqCount: $("#faqCount"), newFaq: $("#newFaqButton"), shopsBody: $("#shopsTableBody"), newShop: $("#newShopButton"), deferredWorkBody: $("#deferredWorkBody"), deferredWorkNavCount: $("#deferredWorkNavCount"), deferredWorkBacklogCount: $("#deferredWorkBacklogCount"), deferredWorkInProgressCount: $("#deferredWorkInProgressCount"), deferredWorkCompletedCount: $("#deferredWorkCompletedCount"), toastRegion: $("#adminToastRegion"),
+  settingsForm: $("#settingsForm"), pageForm: $("#pageForm"), pageSelect: $("#pageSelect"), faqBody: $("#faqTableBody"), faqCount: $("#faqCount"), newFaq: $("#newFaqButton"), shopsBody: $("#shopsTableBody"), newShop: $("#newShopButton"), deferredWorkBody: $("#deferredWorkBody"), deferredWorkNavCount: $("#deferredWorkNavCount"), deferredWorkBacklogCount: $("#deferredWorkBacklogCount"), deferredWorkInProgressCount: $("#deferredWorkInProgressCount"), deferredWorkCompletedCount: $("#deferredWorkCompletedCount"), aboutRefresh: $("#aboutRefreshButton"), aboutCurrentVersion: $("#aboutCurrentVersion"), aboutInstalledVersion: $("#aboutInstalledVersion"), aboutLatestTag: $("#aboutLatestTag"), aboutLatestRelease: $("#aboutLatestRelease"), aboutUpdateStatus: $("#aboutUpdateStatus"), aboutContributorCount: $("#aboutContributorCount"), aboutContributorsGrid: $("#aboutContributorsGrid"), toastRegion: $("#adminToastRegion"),
 };
 
 document.addEventListener("DOMContentLoaded", init);
@@ -67,6 +68,7 @@ async function init() {
 function bindEvents() {
   els.loginForm.addEventListener("submit", login);
   els.signOut.addEventListener("click", signOut);
+  els.aboutRefresh?.addEventListener("click", loadAboutData);
   mountTechnicalSpecsEditor(); mountContactSettingsFields(); mountFooterSettingsFields(); mountEnglishBrandContentFields(); mountEnglishPageContentFields(); mountBrandAssetUploads(); mountContentImageUploads(); mountProductGalleryEditor(); mountOrderCancellationControls(); mountOrderActionConfirmation(); mountArchivedOrderHistory(); mountSaleAdminUI(); mountSaleUsageHistory(); mountProductShopSelector();
   $$(".admin-nav button[data-view]").forEach((button) => button.addEventListener("click", () => activateView(button.dataset.view)));
   $$('[data-view-jump]').forEach((button) => button.addEventListener("click", () => activateView(button.dataset.viewJump)));
@@ -495,7 +497,41 @@ function openDeferredWorkModal(item = null) { state.editingDeferredWorkId = item
 async function saveDeferredWork(event) { event.preventDefault(); if (!db || !state.user) return; const id = $("#deferredWorkId").value.trim(); const status = $("#deferredWorkStatus").value; const payload = { title: $("#deferredWorkTitle").value.trim(), details: $("#deferredWorkDetails").value.trim(), category: $("#deferredWorkCategory").value, priority: $("#deferredWorkPriority").value, status, source: $("#deferredWorkSource").value.trim() || "chat", source_message: $("#deferredWorkSourceMessage").value.trim() || null, due_at: $("#deferredWorkDueAt").value ? new Date($("#deferredWorkDueAt").value).toISOString() : null, updated_at: new Date().toISOString(), completed_at: status === "completed" ? new Date().toISOString() : null, completed_by: status === "completed" ? state.user.id : null }; const button = $("#saveDeferredWorkButton"); setLoading(button, true, "Đang lưu"); const result = id ? await db.from("deferred_work_items").update(payload).eq("id", id) : await db.from("deferred_work_items").insert({ ...payload, created_by: state.user.id }); setLoading(button, false); if (result.error) return toast(result.error.message, "error"); closeModal("deferredWork"); toast("Đã lưu mục Ghi sau.", "success"); await loadDeferredWork(); }
 async function archiveDeferredWork() { const id = $("#deferredWorkId").value.trim(); if (!id || !confirm("Lưu trữ mục ghi sau này?")) return; const { error } = await db.from("deferred_work_items").update({ status: "archived", completed_at: null, completed_by: null, updated_at: new Date().toISOString() }).eq("id", id); if (error) return toast(error.message, "error"); closeModal("deferredWork"); toast("Đã lưu trữ mục Ghi sau.", "success"); await loadDeferredWork(); }
 
-function activateView(view) { $$(".admin-nav button").forEach((button) => button.classList.toggle("active", button.dataset.view === view)); $$("[data-admin-view]").forEach((section) => section.classList.toggle("active", section.dataset.adminView === view)); els.viewTitle.textContent = ({ overview: "Tổng quan vận hành", products: "Quản lý sản phẩm", orders: "Quản lý đơn hàng", brand: "Thương hiệu & banner", content: "Nội dung & FAQ", shops: "Gian hàng & đối tác", "sale-campaigns": "Săn sale & ưu đãi", "deferred-work": "Ghi sau / Backlog" })[view] || "Command Deck"; }
+async function fetchAboutGithubJson(path) {
+  const response = await fetch(`https://api.github.com/repos/${NEXORA_GITHUB_REPOSITORY}/${path}`, { headers: { Accept: "application/vnd.github+json" }, cache: "no-store" });
+  if (!response.ok) { const error = new Error(`GitHub API ${response.status}`); error.status = response.status; throw error; }
+  return response.json();
+}
+function compareAboutVersions(left, right) {
+  const parse = value => String(value || "").replace(/^v/i, "").split(/[.-]/).map(part => Number.parseInt(part, 10) || 0);
+  const a = parse(left); const b = parse(right); const length = Math.max(a.length, b.length);
+  for (let index = 0; index < length; index += 1) { if ((a[index] || 0) !== (b[index] || 0)) return (a[index] || 0) > (b[index] || 0) ? 1 : -1; }
+  return 0;
+}
+function setAboutStatus(message, type = "info") {
+  if (!els.aboutUpdateStatus) return;
+  const icon = type === "success" ? "fa-circle-check" : type === "warning" ? "fa-triangle-exclamation" : type === "error" ? "fa-circle-exclamation" : "fa-circle-info";
+  els.aboutUpdateStatus.className = `about-update-status ${type}`;
+  els.aboutUpdateStatus.innerHTML = `<i class="fa-solid ${icon}"></i><span>${escapeHtml(message)}</span>`;
+}
+function renderAboutContributors(contributors) {
+  if (!els.aboutContributorsGrid || !els.aboutContributorCount) return;
+  els.aboutContributorCount.textContent = String(contributors.length);
+  els.aboutContributorsGrid.innerHTML = contributors.length ? contributors.map((contributor, index) => `<a class="contributor-card" href="${escapeHtml(contributor.html_url)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(contributor.avatar_url)}" alt="" loading="lazy" /><span class="contributor-rank">${String(index + 1).padStart(2, "0")}</span><span class="contributor-meta"><b>${escapeHtml(contributor.login)}</b><small>${Number(contributor.contributions || 0).toLocaleString("vi-VN")} đóng góp</small></span><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>`).join("") : '<div class="about-empty-state"><i class="fa-solid fa-users-slash"></i><p>Repository chưa có contributors công khai.</p></div>';
+}
+async function loadAboutData() {
+  if (state.aboutLoading || !els.aboutRefresh) return;
+  state.aboutLoading = true; els.aboutCurrentVersion.textContent = NEXORA_VERSION; els.aboutInstalledVersion.textContent = NEXORA_VERSION;
+  setLoading(els.aboutRefresh, true, "Đang kiểm tra"); setAboutStatus("Đang đối chiếu tag, release và contributors từ GitHub...");
+  const [tagsResult, releaseResult, contributorsResult] = await Promise.allSettled([fetchAboutGithubJson("tags?per_page=10"), fetchAboutGithubJson("releases/latest"), fetchAboutGithubJson("contributors?per_page=30")]);
+  const tags = tagsResult.status === "fulfilled" && Array.isArray(tagsResult.value) ? tagsResult.value : []; const latestTag = tags[0]?.name || "Chưa có tag";
+  els.aboutLatestTag.textContent = latestTag; els.aboutLatestRelease.textContent = releaseResult.status === "fulfilled" ? (releaseResult.value.tag_name || releaseResult.value.name || "Có release") : (releaseResult.reason?.status === 404 ? "Chưa có release" : "Không đọc được");
+  if (contributorsResult.status === "fulfilled" && Array.isArray(contributorsResult.value)) renderAboutContributors(contributorsResult.value); else { els.aboutContributorCount.textContent = "—"; els.aboutContributorsGrid.innerHTML = '<div class="about-empty-state error"><i class="fa-solid fa-cloud-exclamation"></i><p>Không tải được contributors. Hãy thử lại sau.</p></div>'; }
+  const githubError = [tagsResult, releaseResult, contributorsResult].find(result => result.status === "rejected" && result.reason?.status !== 404);
+  if (githubError) setAboutStatus("GitHub tạm thời không phản hồi đầy đủ. Bạn có thể thử kiểm tra lại.", "error"); else if (latestTag === "Chưa có tag") setAboutStatus("Đã kết nối GitHub nhưng repository chưa có tag source.", "warning"); else if (compareAboutVersions(latestTag, NEXORA_VERSION) > 0) setAboutStatus(`Có phiên bản mới ${latestTag}. Hãy xem tag hoặc release source để cập nhật.`, "warning"); else if (releaseResult.status === "rejected" && releaseResult.reason?.status === 404) setAboutStatus(`Đã đối chiếu tag ${latestTag}. Repository chưa có GitHub Release chính thức.`, "success"); else setAboutStatus(`NEXORA đang ở ${NEXORA_VERSION}; source mới nhất là ${latestTag}.`, "success");
+  state.aboutLoaded = true; state.aboutLoading = false; setLoading(els.aboutRefresh, false);
+}
+function activateView(view) { $$(".admin-nav button").forEach((button) => button.classList.toggle("active", button.dataset.view === view)); $$("[data-admin-view]").forEach((section) => section.classList.toggle("active", section.dataset.adminView === view)); els.viewTitle.textContent = ({ overview: "Tổng quan vận hành", products: "Quản lý sản phẩm", orders: "Quản lý đơn hàng", brand: "Thương hiệu & banner", content: "Nội dung & FAQ", shops: "Gian hàng & đối tác", "sale-campaigns": "Săn sale & ưu đãi", "deferred-work": "Ghi sau / Backlog", about: "About NEXORA" })[view] || "Command Deck"; if (view === "about" && !state.aboutLoaded) loadAboutData(); }
 function getProduct(id) { return state.products.find((product) => product.id === id); }
 function getOrder(id) { return state.orders.find((order) => order.id === id); }
 function salesStateBadge(product) { if (product.is_active === false) return '<span class="sale-pill no">PAUSED</span>'; if (Number(product.stock) <= 0) return '<span class="sale-pill no">OUT OF STOCK</span>'; return '<span class="sale-pill yes">SELLING</span>'; }
