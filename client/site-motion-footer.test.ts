@@ -12,7 +12,7 @@ describe("footer settings and safe storefront motion", () => {
     expect(html).toContain('class="footer-column footer-support"');
     expect(html).toContain('href="/affiliate.html"');
     expect(html).toContain('href="/orders.html"');
-    expect(html).toContain('href="/admin.html"');
+    expect(html).toContain('href="/admin"');
   });
 
   it("đồng bộ credit và trạng thái website từ site settings", () => {

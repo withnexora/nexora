@@ -8,6 +8,6 @@ describe("Liên kết nhanh ở chân trang", () => {
     const quickLinks = html.match(/<div class="footer-column footer-quick-links">([\s\S]*?)<\/div>/)?.[1] || "";
     expect(quickLinks).toContain('href="/affiliate.html"');
     expect(quickLinks).toContain('href="/orders.html"');
-    expect(quickLinks).toContain('href="/admin.html"');
+    expect(quickLinks).toContain('href="/admin"');
   });
 });

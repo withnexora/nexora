@@ -2644,7 +2644,7 @@ begin
   if exists (select 1 from jsonb_array_elements(coalesce(v_config -> 'columns', '[]'::jsonb)) column_item, jsonb_array_elements(coalesce(column_item -> 'links', '[]'::jsonb)) link_item where not public.footer_safe_url(link_item ->> 'href', false)) then raise exception 'Footer chỉ cho phép link nội bộ, mailto, tel hoặc HTTPS.'; end if;
   if exists (select 1 from jsonb_array_elements(coalesce(v_config -> 'socials', '[]'::jsonb)) item where (coalesce((item ->> 'is_visible')::boolean, true) and not public.footer_safe_url(item ->> 'href', false))) then raise exception 'Mạng xã hội phải dùng URL HTTPS hợp lệ.'; end if;
   if coalesce((v_bct ->> 'enabled')::boolean, false) then
-    if not public.footer_safe_url(v_bct ->> 'logo_url', false) or not (v_bct ->> 'logo_url' ~* '^https://') then raise exception 'Logo BCT phải là URL HTTPS.'; end if;
+    if not public.footer_safe_url(v_bct ->> 'logo_url', false) then raise exception 'Logo BCT phải là URL HTTPS hoặc asset nội bộ hợp lệ.'; end if;
     if not (v_bct ->> 'href' ~* '^https://') then raise exception 'Href BCT phải dùng HTTPS.'; end if;
     if length(trim(coalesce(v_bct ->> 'alt_text', ''))) not between 4 and 180 then raise exception 'Alt Text BCT phải từ 4 đến 180 ký tự.'; end if;
   end if;
@@ -2720,7 +2720,7 @@ select c.id, x.link_key, x.label, x.href, x.sort_order from public.footer_column
 insert into public.footer_links(column_id, link_key, label, href, sort_order)
 select c.id, x.link_key, x.label, x.href, x.sort_order from public.footer_columns c cross join (values ('contact','Trung tâm hỗ trợ','/info.html?page=contact',10),('shipping','Giao hàng & đổi trả','/info.html?page=shipping-returns',20),('affiliate','Dashboard Affiliate','/affiliate.html',30)) x(link_key,label,href,sort_order) where c.column_key = 'support' on conflict (column_id, link_key) do nothing;
 insert into public.footer_links(column_id, link_key, label, href, sort_order)
-select c.id, x.link_key, x.label, x.href, x.sort_order from public.footer_columns c cross join (values ('privacy','Bảo mật dữ liệu','/info.html?page=privacy',10),('terms','Điều khoản sử dụng','/info.html?page=terms',20),('admin','Quản trị cửa hàng','/admin.html',30)) x(link_key,label,href,sort_order) where c.column_key = 'policies' on conflict (column_id, link_key) do nothing;
+select c.id, x.link_key, x.label, x.href, x.sort_order from public.footer_columns c cross join (values ('privacy','Bảo mật dữ liệu','/info.html?page=privacy',10),('terms','Điều khoản sử dụng','/info.html?page=terms',20),('admin','Quản trị cửa hàng','/admin',30)) x(link_key,label,href,sort_order) where c.column_key = 'policies' on conflict (column_id, link_key) do nothing;
 insert into public.footer_social_links(social_key, label, href, icon, sort_order, is_visible) values ('github','GitHub','https://github.com/withnexora/nexora','github',10,true) on conflict (social_key) do nothing;
 insert into public.footer_payment_methods(method_key, label, sort_order) values ('vietqr','VietQR',10),('wallet','Ví điện tử',20),('cod','COD',30) on conflict (method_key) do nothing;
 insert into public.footer_shipping_methods(method_key, label, sort_order) values ('nationwide','Giao hàng toàn quốc',10),('tracking','Theo dõi hành trình',20) on conflict (method_key) do nothing;

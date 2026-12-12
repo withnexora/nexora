@@ -43,3 +43,14 @@ Bằng chứng runtime: `footer_configs=1`, `footer_columns=3`, `footer_links=10
 ## Ghi chú migration
 
 Chỉ duy trì và commit `supabase-unified.sql` làm SQL canonical. Database hiện đã áp dụng trên Supabase project `shopdatabase` (`qdsqacpdoxsznyywdrgd`, `ACTIVE_HEALTHY`); các migration runtime đã chạy idempotent để cập nhật function/seed mà không tạo SQL file rời.
+
+## 5. Cập nhật khối chứng nhận cuối Footer và route quản trị
+
+- [x] Thêm khối chứng nhận cuối Footer theo ảnh tham chiếu, gồm ba asset logo tách riêng và bố cục responsive.
+- [x] Mỗi logo chứng nhận có `logo_url`, `href`, `alt_text`, `target_blank`, `is_visible` và `sort_order` chỉnh sửa được trong Admin JSON editor.
+- [x] Thông tin doanh nghiệp mẫu được tự sinh tối giản, không sao chép toàn bộ dữ liệu trong ảnh; các trường đều chỉnh sửa được.
+- [x] Chuyển điều hướng chính từ `/admin.html` và `/admin/footer` sang `/admin`; alias cũ vẫn trả Command Deck để không gãy bookmark.
+- [x] Sửa Footer quick links và seed SQL để dùng `/admin`.
+- [x] Asset chứng nhận: `client/public/media/footer/bct-da-dang-ky-1.png`, `bct-da-dang-ky-2.png`, `bct-fingerprint.png`.
+- [x] Supabase RPC runtime cho phép asset nội bộ hợp lệ, vẫn bắt buộc href xác thực BCT dùng HTTPS và giữ lại payment/shipping khi save.
+- [x] Smoke test HTTP 200 cho `/`, `/admin`, `/admin/`, `/admin/footer`, `/admin.html`, manifest, asset chứng nhận và `/healthz`.

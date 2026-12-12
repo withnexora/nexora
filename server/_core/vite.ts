@@ -28,6 +28,8 @@ export async function setupVite(app: Express, server: Server) {
       const clientRoot = path.resolve(import.meta.dirname, "../..", "client");
       const pathname = url.split("?")[0] || "/";
       const routeTemplates: Record<string, string> = {
+        "/admin": "admin.html",
+        "/admin/": "admin.html",
         "/admin/footer": "admin.html",
         "/admin/footer/": "admin.html",
       };
@@ -62,7 +64,7 @@ export function serveStatic(app: Express) {
     );
   }
 
-  app.get(["/admin/footer", "/admin/footer/"], (_req, res) => {
+  app.get(["/admin", "/admin/", "/admin/footer", "/admin/footer/"], (_req, res) => {
     res.sendFile(path.resolve(distPath, "admin.html"));
   });
   app.use(express.static(distPath));

@@ -13,7 +13,7 @@ describe("storefront quick links", () => {
 
   it("keeps the customer and Vietnamese admin links available", () => {
     expect(indexHtml).toContain('href="/orders.html"');
-    expect(indexHtml).toContain('href="/admin.html"');
+    expect(indexHtml).toContain('href="/admin"');
     expect(indexHtml).toContain("Dashboard Affiliate");
   });
 });

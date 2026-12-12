@@ -37,6 +37,7 @@ export const DEFAULT_FOOTER_CONFIG = {
     social_enabled: true,
     newsletter_enabled: true,
     legal_enabled: true,
+    compliance_enabled: true,
     back_to_top_enabled: true,
   },
   columns: [
@@ -73,7 +74,7 @@ export const DEFAULT_FOOTER_CONFIG = {
         { id: "privacy", label: "Bảo mật dữ liệu", href: "/info.html?page=privacy", sort_order: 10, is_visible: true, open_new_tab: false },
         { id: "terms", label: "Điều khoản sử dụng", href: "/info.html?page=terms", sort_order: 20, is_visible: true, open_new_tab: false },
         { id: "returns", label: "Chính sách đổi trả", href: "/info.html?page=shipping-returns", sort_order: 30, is_visible: true, open_new_tab: false },
-        { id: "admin", label: "Quản trị cửa hàng", href: "/admin.html", sort_order: 40, is_visible: true, open_new_tab: false },
+        { id: "admin", label: "Quản trị cửa hàng", href: "/admin", sort_order: 40, is_visible: true, open_new_tab: false },
       ],
     },
   ],
@@ -109,11 +110,22 @@ export const DEFAULT_FOOTER_CONFIG = {
     terms_href: "/info.html?page=terms",
   },
   bct: {
-    enabled: false,
-    logo_url: "",
+    enabled: true,
+    logo_url: "/media/footer/bct-da-dang-ky-1.png",
     href: "https://online.gov.vn/",
     target_blank: true,
-    alt_text: "Đã thông báo Bộ Công Thương",
+    alt_text: "Đã đăng ký Bộ Công Thương",
+    items: [
+      { id: "bct-notice-1", logo_url: "/media/footer/bct-da-dang-ky-1.png", href: "https://online.gov.vn/", alt_text: "Đã đăng ký Bộ Công Thương", target_blank: true, is_visible: true, sort_order: 10 },
+      { id: "bct-notice-2", logo_url: "/media/footer/bct-da-dang-ky-2.png", href: "https://online.gov.vn/", alt_text: "Đã đăng ký Bộ Công Thương", target_blank: true, is_visible: true, sort_order: 20 },
+      { id: "bct-trust", logo_url: "/media/footer/bct-fingerprint.png", href: "https://online.gov.vn/", alt_text: "Dấu xác thực thương mại điện tử", target_blank: true, is_visible: true, sort_order: 30 },
+    ],
+    company_label: "NEXORA Tech Store",
+    address_label: "Văn phòng NEXORA, Hà Nội, Việt Nam",
+    support_label: "Hỗ trợ khách hàng: liên hệ qua hotline hoặc email bên dưới",
+    responsible_label: "Đơn vị chịu trách nhiệm nội dung: NEXORA Team",
+    business_label: "Thông tin đăng ký doanh nghiệp được cập nhật theo hồ sơ vận hành",
+    copyright_label: "© {year} Bản quyền thuộc về NEXORA Tech Store",
   },
 };
 
@@ -168,6 +180,15 @@ export function normalizeFooterConfig(source = {}) {
   output.bct.logo_url = text(output.bct.logo_url, "", 1000);
   output.bct.href = text(output.bct.href, base.bct.href, 1000);
   output.bct.alt_text = text(output.bct.alt_text, base.bct.alt_text, 180);
+  output.bct.company_label = text(output.bct.company_label, base.bct.company_label, 180);
+  output.bct.address_label = text(output.bct.address_label, base.bct.address_label, 240);
+  output.bct.support_label = text(output.bct.support_label, base.bct.support_label, 300);
+  output.bct.responsible_label = text(output.bct.responsible_label, base.bct.responsible_label, 240);
+  output.bct.business_label = text(output.bct.business_label, base.bct.business_label, 300);
+  output.bct.copyright_label = text(output.bct.copyright_label, base.bct.copyright_label, 180);
+  output.bct.items = (Array.isArray(input.bct?.items) ? input.bct.items : base.bct.items).slice(0, 8).map((item, index) => ({
+    id: text(item.id, `bct-${index + 1}`, 80), logo_url: text(item.logo_url, "", 1000), href: text(item.href, base.bct.href, 1000), alt_text: text(item.alt_text, base.bct.alt_text, 180), target_blank: bool(item.target_blank, true), is_visible: bool(item.is_visible, true), sort_order: Number(item.sort_order || (index + 1) * 10),
+  }));
   output.bct.enabled = bool(input.bct?.enabled, base.bct.enabled);
   output.bct.target_blank = bool(input.bct?.target_blank, base.bct.target_blank);
   return output;
@@ -199,6 +220,10 @@ export function validateFooterConfig(source) {
     if (!config.bct.logo_url || !isSafePublicUrl(config.bct.logo_url)) errors.push("Logo BCT phải là URL HTTPS.");
     if (!/^https:\/\//i.test(config.bct.href)) errors.push("Liên kết xác thực BCT phải dùng HTTPS.");
     if (!config.bct.alt_text || config.bct.alt_text.length < 4) errors.push("Alt Text BCT cần ít nhất 4 ký tự.");
+    for (const item of config.bct.items) {
+      if (item.is_visible && (!isSafePublicUrl(item.logo_url) || !/^https:\/\//i.test(item.href))) errors.push(`Chứng nhận “${item.alt_text || item.id}” cần logo và href HTTPS hợp lệ.`);
+      if (item.is_visible && item.alt_text.length < 4) errors.push(`Alt Text chứng nhận “${item.id}” quá ngắn.`);
+    }
   }
   return { valid: errors.length === 0, errors, config };
 }
