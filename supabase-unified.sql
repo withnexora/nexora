@@ -2454,3 +2454,276 @@ $$;
 revoke all on function public.get_my_notifications(integer), public.mark_platform_notification_read(uuid), public.mark_customer_notification_read(uuid), public.publish_platform_notification(text,uuid,text,text,text,text), public.list_platform_notifications(integer) from public, anon;
 grant execute on function public.get_my_notifications(integer), public.mark_platform_notification_read(uuid), public.mark_customer_notification_read(uuid) to authenticated;
 grant execute on function public.publish_platform_notification(text,uuid,text,text,text,text), public.list_platform_notifications(integer) to authenticated;
+
+
+-- 44. Footer Modern Minimalist: cấu hình public, collections có thứ tự, newsletter và backup.
+create table if not exists public.footer_configs (
+  singleton boolean primary key default true check (singleton),
+  is_enabled boolean not null default true,
+  accent_color text not null default '#38bdf8' check (accent_color ~ '^#[0-9A-Fa-f]{6}$'),
+  accent_alt_color text not null default '#a78bfa' check (accent_alt_color ~ '^#[0-9A-Fa-f]{6}$'),
+  surface_color text not null default '#080e1a' check (surface_color ~ '^#[0-9A-Fa-f]{6}$'),
+  text_color text not null default '#ebf5ff' check (text_color ~ '^#[0-9A-Fa-f]{6}$'),
+  muted_color text not null default '#91a7bf' check (muted_color ~ '^#[0-9A-Fa-f]{6}$'),
+  brand jsonb not null default '{}'::jsonb,
+  company jsonb not null default '{}'::jsonb,
+  sections jsonb not null default '{}'::jsonb,
+  newsletter jsonb not null default '{}'::jsonb,
+  legal jsonb not null default '{}'::jsonb,
+  bct jsonb not null default '{}'::jsonb,
+  is_published boolean not null default true,
+  updated_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.footer_columns (
+  id uuid primary key default gen_random_uuid(),
+  column_key text not null unique check (length(trim(column_key)) between 1 and 80),
+  title text not null check (length(trim(title)) between 1 and 100),
+  sort_order integer not null default 0 check (sort_order between 0 and 10000),
+  is_visible boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.footer_links (
+  id uuid primary key default gen_random_uuid(),
+  column_id uuid not null references public.footer_columns(id) on delete cascade,
+  link_key text not null check (length(trim(link_key)) between 1 and 80),
+  label text not null check (length(trim(label)) between 1 and 120),
+  href text not null check (length(trim(href)) between 1 and 1000),
+  sort_order integer not null default 0 check (sort_order between 0 and 10000),
+  is_visible boolean not null default true,
+  open_new_tab boolean not null default false,
+  updated_at timestamptz not null default now(),
+  unique(column_id, link_key)
+);
+create table if not exists public.footer_social_links (
+  id uuid primary key default gen_random_uuid(),
+  social_key text not null unique check (length(trim(social_key)) between 1 and 80),
+  label text not null check (length(trim(label)) between 1 and 80),
+  href text not null check (length(trim(href)) between 1 and 1000),
+  icon text not null default 'link' check (length(trim(icon)) between 1 and 30),
+  sort_order integer not null default 0 check (sort_order between 0 and 10000),
+  is_visible boolean not null default true,
+  open_new_tab boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.footer_payment_methods (
+  id uuid primary key default gen_random_uuid(),
+  method_key text not null unique check (length(trim(method_key)) between 1 and 80),
+  label text not null check (length(trim(label)) between 1 and 100),
+  logo_url text,
+  sort_order integer not null default 0 check (sort_order between 0 and 10000),
+  is_visible boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.footer_shipping_methods (
+  id uuid primary key default gen_random_uuid(),
+  method_key text not null unique check (length(trim(method_key)) between 1 and 80),
+  label text not null check (length(trim(label)) between 1 and 100),
+  logo_url text,
+  sort_order integer not null default 0 check (sort_order between 0 and 10000),
+  is_visible boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.footer_newsletter_subscribers (
+  id uuid primary key default gen_random_uuid(),
+  email text not null,
+  email_normalized text generated always as (lower(trim(email))) stored,
+  source text not null default 'footer' check (source = 'footer'),
+  status text not null default 'subscribed' check (status in ('subscribed','unsubscribed')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create unique index if not exists footer_newsletter_subscribers_email_idx on public.footer_newsletter_subscribers(email_normalized);
+create table if not exists public.footer_backup_snapshots (
+  id uuid primary key default gen_random_uuid(),
+  label text not null default 'Footer configuration backup' check (length(trim(label)) between 1 and 160),
+  snapshot jsonb not null,
+  created_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.footer_configs enable row level security;
+alter table public.footer_columns enable row level security;
+alter table public.footer_links enable row level security;
+alter table public.footer_social_links enable row level security;
+alter table public.footer_payment_methods enable row level security;
+alter table public.footer_shipping_methods enable row level security;
+alter table public.footer_newsletter_subscribers enable row level security;
+alter table public.footer_backup_snapshots enable row level security;
+drop policy if exists "Public can read published footer config" on public.footer_configs;
+create policy "Public can read published footer config" on public.footer_configs for select using (is_published = true);
+drop policy if exists "Public can read footer columns" on public.footer_columns;
+create policy "Public can read footer columns" on public.footer_columns for select using (exists (select 1 from public.footer_configs where singleton and is_published));
+drop policy if exists "Public can read footer links" on public.footer_links;
+create policy "Public can read footer links" on public.footer_links for select using (exists (select 1 from public.footer_configs where singleton and is_published));
+drop policy if exists "Public can read footer social links" on public.footer_social_links;
+create policy "Public can read footer social links" on public.footer_social_links for select using (exists (select 1 from public.footer_configs where singleton and is_published));
+drop policy if exists "Public can read footer payment methods" on public.footer_payment_methods;
+create policy "Public can read footer payment methods" on public.footer_payment_methods for select using (exists (select 1 from public.footer_configs where singleton and is_published));
+drop policy if exists "Public can read footer shipping methods" on public.footer_shipping_methods;
+create policy "Public can read footer shipping methods" on public.footer_shipping_methods for select using (exists (select 1 from public.footer_configs where singleton and is_published));
+drop policy if exists "Footer managers can manage config" on public.footer_configs;
+create policy "Footer managers can manage config" on public.footer_configs for all to authenticated using (public.has_role_capability('siteSettings')) with check (public.has_role_capability('siteSettings'));
+drop policy if exists "Footer managers can manage columns" on public.footer_columns;
+create policy "Footer managers can manage columns" on public.footer_columns for all to authenticated using (public.has_role_capability('siteSettings')) with check (public.has_role_capability('siteSettings'));
+drop policy if exists "Footer managers can manage links" on public.footer_links;
+create policy "Footer managers can manage links" on public.footer_links for all to authenticated using (public.has_role_capability('siteSettings')) with check (public.has_role_capability('siteSettings'));
+drop policy if exists "Footer managers can manage social links" on public.footer_social_links;
+create policy "Footer managers can manage social links" on public.footer_social_links for all to authenticated using (public.has_role_capability('siteSettings')) with check (public.has_role_capability('siteSettings'));
+drop policy if exists "Footer managers can manage payment methods" on public.footer_payment_methods;
+create policy "Footer managers can manage payment methods" on public.footer_payment_methods for all to authenticated using (public.has_role_capability('siteSettings')) with check (public.has_role_capability('siteSettings'));
+drop policy if exists "Footer managers can manage shipping methods" on public.footer_shipping_methods;
+create policy "Footer managers can manage shipping methods" on public.footer_shipping_methods for all to authenticated using (public.has_role_capability('siteSettings')) with check (public.has_role_capability('siteSettings'));
+drop policy if exists "Footer managers can read backups" on public.footer_backup_snapshots;
+create policy "Footer managers can read backups" on public.footer_backup_snapshots for select to authenticated using (public.has_role_capability('siteSettings'));
+drop policy if exists "No public newsletter table access" on public.footer_newsletter_subscribers;
+create policy "No public newsletter table access" on public.footer_newsletter_subscribers for all to authenticated using (public.has_role_capability('siteSettings')) with check (public.has_role_capability('siteSettings'));
+
+create or replace function public.footer_safe_url(p_value text, p_allow_empty boolean default false)
+returns boolean language plpgsql immutable
+as $$
+declare v text := trim(coalesce(p_value, ''));
+begin
+  if v = '' then return p_allow_empty; end if;
+  return v ~* '^(https://|/|#|mailto:|tel:)';
+end;
+$$;
+
+create or replace function public.footer_public_config()
+returns jsonb language sql stable security definer set search_path = public, auth
+as $$
+  select jsonb_build_object(
+    'singleton', true,
+    'is_enabled', coalesce((select is_enabled from public.footer_configs where singleton and is_published), true),
+    'theme', jsonb_build_object(
+      'accent_color', coalesce((select accent_color from public.footer_configs where singleton and is_published), '#38bdf8'),
+      'accent_alt_color', coalesce((select accent_alt_color from public.footer_configs where singleton and is_published), '#a78bfa'),
+      'surface_color', coalesce((select surface_color from public.footer_configs where singleton and is_published), '#080e1a'),
+      'text_color', coalesce((select text_color from public.footer_configs where singleton and is_published), '#ebf5ff'),
+      'muted_color', coalesce((select muted_color from public.footer_configs where singleton and is_published), '#91a7bf')
+    ),
+    'brand', coalesce((select brand from public.footer_configs where singleton and is_published), '{}'::jsonb),
+    'company', coalesce((select company from public.footer_configs where singleton and is_published), '{}'::jsonb),
+    'sections', coalesce((select sections from public.footer_configs where singleton and is_published), '{}'::jsonb),
+    'newsletter', coalesce((select newsletter from public.footer_configs where singleton and is_published), '{}'::jsonb),
+    'legal', coalesce((select legal from public.footer_configs where singleton and is_published), '{}'::jsonb),
+    'bct', coalesce((select bct from public.footer_configs where singleton and is_published), '{}'::jsonb),
+    'columns', coalesce((select jsonb_agg(jsonb_build_object('id', c.column_key, 'title', c.title, 'sort_order', c.sort_order, 'is_visible', c.is_visible, 'links', (select coalesce(jsonb_agg(jsonb_build_object('id', l.link_key, 'label', l.label, 'href', l.href, 'sort_order', l.sort_order, 'is_visible', l.is_visible, 'open_new_tab', l.open_new_tab) order by l.sort_order, l.id), '[]'::jsonb) from public.footer_links l where l.column_id = c.id)) order by c.sort_order, c.id) from public.footer_columns c), '[]'::jsonb),
+    'socials', coalesce((select jsonb_agg(jsonb_build_object('id', social_key, 'label', label, 'href', href, 'icon', icon, 'sort_order', sort_order, 'is_visible', is_visible, 'open_new_tab', open_new_tab) order by sort_order, id) from public.footer_social_links), '[]'::jsonb),
+    'payment_methods', coalesce((select jsonb_agg(jsonb_build_object('id', method_key, 'label', label, 'logo_url', logo_url, 'sort_order', sort_order, 'is_visible', is_visible) order by sort_order, id) from public.footer_payment_methods), '[]'::jsonb),
+    'shipping_methods', coalesce((select jsonb_agg(jsonb_build_object('id', method_key, 'label', label, 'logo_url', logo_url, 'sort_order', sort_order, 'is_visible', is_visible) order by sort_order, id) from public.footer_shipping_methods), '[]'::jsonb)
+  );
+$$;
+revoke all on function public.footer_public_config() from public;
+grant execute on function public.footer_public_config() to anon, authenticated;
+
+create or replace function public.save_footer_configuration(p_config jsonb)
+returns jsonb language plpgsql security definer set search_path = public, auth
+as $$
+declare
+  v_config jsonb := coalesce(p_config, '{}'::jsonb);
+  v_current jsonb;
+  v_backup_id uuid;
+  v_column jsonb;
+  v_link jsonb;
+  v_social jsonb;
+  v_method jsonb;
+  v_column_id uuid;
+  v_index integer := 0;
+  v_email text := coalesce(v_config #>> '{company,email}', '');
+  v_bct jsonb := coalesce(v_config -> 'bct', '{}'::jsonb);
+begin
+  if not public.has_role_capability('siteSettings') then raise exception 'Không có quyền siteSettings để quản lý Footer.'; end if;
+  if jsonb_typeof(v_config) <> 'object' then raise exception 'Footer payload không hợp lệ.'; end if;
+  if (select count(*) from jsonb_object_keys(v_config)) > 24 then raise exception 'Footer payload có quá nhiều trường.'; end if;
+  if coalesce(jsonb_array_length(v_config -> 'columns'), 0) > 8 or coalesce(jsonb_array_length(v_config -> 'socials'), 0) > 10 then raise exception 'Footer vượt quá giới hạn số lượng.'; end if;
+  if not (coalesce(v_config #>> '{theme,accent_color}', '#38bdf8') ~ '^#[0-9A-Fa-f]{6}$' and coalesce(v_config #>> '{theme,accent_alt_color}', '#a78bfa') ~ '^#[0-9A-Fa-f]{6}$' and coalesce(v_config #>> '{theme,surface_color}', '#080e1a') ~ '^#[0-9A-Fa-f]{6}$' and coalesce(v_config #>> '{theme,text_color}', '#ebf5ff') ~ '^#[0-9A-Fa-f]{6}$' and coalesce(v_config #>> '{theme,muted_color}', '#91a7bf') ~ '^#[0-9A-Fa-f]{6}$') then raise exception 'Màu Footer phải là mã hex 6 ký tự.'; end if;
+  if v_email !~* '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then raise exception 'Email Footer không hợp lệ.'; end if;
+  if jsonb_array_length(coalesce(v_config -> 'columns', '[]'::jsonb)) > 0 and exists (select 1 from jsonb_array_elements(v_config -> 'columns') item where length(coalesce(item ->> 'title', '')) not between 1 and 100) then raise exception 'Tên cột Footer phải từ 1 đến 100 ký tự.'; end if;
+  if exists (select 1 from jsonb_array_elements(coalesce(v_config -> 'columns', '[]'::jsonb)) column_item, jsonb_array_elements(coalesce(column_item -> 'links', '[]'::jsonb)) link_item where not public.footer_safe_url(link_item ->> 'href', false)) then raise exception 'Footer chỉ cho phép link nội bộ, mailto, tel hoặc HTTPS.'; end if;
+  if exists (select 1 from jsonb_array_elements(coalesce(v_config -> 'socials', '[]'::jsonb)) item where (coalesce((item ->> 'is_visible')::boolean, true) and not public.footer_safe_url(item ->> 'href', false))) then raise exception 'Mạng xã hội phải dùng URL HTTPS hợp lệ.'; end if;
+  if coalesce((v_bct ->> 'enabled')::boolean, false) then
+    if not public.footer_safe_url(v_bct ->> 'logo_url', false) or not (v_bct ->> 'logo_url' ~* '^https://') then raise exception 'Logo BCT phải là URL HTTPS.'; end if;
+    if not (v_bct ->> 'href' ~* '^https://') then raise exception 'Href BCT phải dùng HTTPS.'; end if;
+    if length(trim(coalesce(v_bct ->> 'alt_text', ''))) not between 4 and 180 then raise exception 'Alt Text BCT phải từ 4 đến 180 ký tự.'; end if;
+  end if;
+  v_current := public.footer_public_config();
+  insert into public.footer_backup_snapshots(label, snapshot, created_by) values ('Trước khi cập nhật Footer', v_current, auth.uid()) returning id into v_backup_id;
+  insert into public.footer_configs(singleton, is_enabled, accent_color, accent_alt_color, surface_color, text_color, muted_color, brand, company, sections, newsletter, legal, bct, is_published, updated_by, updated_at)
+  values (true, coalesce((v_config ->> 'is_enabled')::boolean, true), coalesce(v_config #>> '{theme,accent_color}', '#38bdf8'), coalesce(v_config #>> '{theme,accent_alt_color}', '#a78bfa'), coalesce(v_config #>> '{theme,surface_color}', '#080e1a'), coalesce(v_config #>> '{theme,text_color}', '#ebf5ff'), coalesce(v_config #>> '{theme,muted_color}', '#91a7bf'), coalesce(v_config -> 'brand', '{}'::jsonb), coalesce(v_config -> 'company', '{}'::jsonb), coalesce(v_config -> 'sections', '{}'::jsonb), coalesce(v_config -> 'newsletter', '{}'::jsonb), coalesce(v_config -> 'legal', '{}'::jsonb), coalesce(v_config -> 'bct', '{}'::jsonb), true, auth.uid(), now())
+  on conflict (singleton) do update set is_enabled = excluded.is_enabled, accent_color = excluded.accent_color, accent_alt_color = excluded.accent_alt_color, surface_color = excluded.surface_color, text_color = excluded.text_color, muted_color = excluded.muted_color, brand = excluded.brand, company = excluded.company, sections = excluded.sections, newsletter = excluded.newsletter, legal = excluded.legal, bct = excluded.bct, is_published = true, updated_by = auth.uid(), updated_at = now();
+  delete from public.footer_columns;
+  delete from public.footer_social_links;
+  delete from public.footer_payment_methods;
+  delete from public.footer_shipping_methods;
+  for v_column in select value from jsonb_array_elements(coalesce(v_config -> 'columns', '[]'::jsonb)) loop
+    v_index := v_index + 1;
+    insert into public.footer_columns(column_key, title, sort_order, is_visible) values (left(coalesce(v_column ->> 'id', 'column-' || v_index), 80), left(coalesce(v_column ->> 'title', 'Cột ' || v_index), 100), greatest(0, least(10000, coalesce((v_column ->> 'sort_order')::integer, v_index * 10))), coalesce((v_column ->> 'is_visible')::boolean, true)) returning id into v_column_id;
+    for v_link in select value from jsonb_array_elements(coalesce(v_column -> 'links', '[]'::jsonb)) loop
+      insert into public.footer_links(column_id, link_key, label, href, sort_order, is_visible, open_new_tab) values (v_column_id, left(coalesce(v_link ->> 'id', 'link-' || v_index), 80), left(coalesce(v_link ->> 'label', 'Liên kết'), 120), left(trim(v_link ->> 'href'), 1000), greatest(0, least(10000, coalesce((v_link ->> 'sort_order')::integer, 0))), coalesce((v_link ->> 'is_visible')::boolean, true), coalesce((v_link ->> 'open_new_tab')::boolean, false));
+    end loop;
+  end loop;
+  for v_social in select value from jsonb_array_elements(coalesce(v_config -> 'socials', '[]'::jsonb)) loop
+    insert into public.footer_social_links(social_key, label, href, icon, sort_order, is_visible, open_new_tab) values (left(coalesce(v_social ->> 'id', 'social-' || v_index), 80), left(coalesce(v_social ->> 'label', 'Mạng xã hội'), 80), left(trim(v_social ->> 'href'), 1000), left(coalesce(v_social ->> 'icon', 'link'), 30), greatest(0, least(10000, coalesce((v_social ->> 'sort_order')::integer, 0))), coalesce((v_social ->> 'is_visible')::boolean, true), coalesce((v_social ->> 'open_new_tab')::boolean, true));
+  end loop;
+  for v_method in select value from jsonb_array_elements(coalesce(v_config -> 'payment_methods', '[]'::jsonb)) loop
+    insert into public.footer_payment_methods(method_key, label, logo_url, sort_order, is_visible) values (left(coalesce(v_method ->> 'id', 'payment-' || v_index), 80), left(coalesce(v_method ->> 'label', 'Phương thức'), 100), nullif(left(trim(coalesce(v_method ->> 'logo_url', '')), 1000), ''), greatest(0, least(10000, coalesce((v_method ->> 'sort_order')::integer, 0))), coalesce((v_method ->> 'is_visible')::boolean, true));
+  end loop;
+  for v_method in select value from jsonb_array_elements(coalesce(v_config -> 'shipping_methods', '[]'::jsonb)) loop
+    insert into public.footer_shipping_methods(method_key, label, logo_url, sort_order, is_visible) values (left(coalesce(v_method ->> 'id', 'shipping-' || v_index), 80), left(coalesce(v_method ->> 'label', 'Phương thức'), 100), nullif(left(trim(coalesce(v_method ->> 'logo_url', '')), 1000), ''), greatest(0, least(10000, coalesce((v_method ->> 'sort_order')::integer, 0))), coalesce((v_method ->> 'is_visible')::boolean, true));
+  end loop;
+  return jsonb_build_object('backup_id', v_backup_id, 'config', public.footer_public_config());
+end;
+$$;
+revoke all on function public.save_footer_configuration(jsonb) from public, anon;
+grant execute on function public.save_footer_configuration(jsonb) to authenticated;
+
+create or replace function public.list_footer_backups(p_limit integer default 20)
+returns table(id uuid, label text, created_at timestamptz, created_by uuid)
+language sql stable security definer set search_path = public, auth
+as $$ select f.id, f.label, f.created_at, f.created_by from public.footer_backup_snapshots f where public.has_role_capability('siteSettings') order by f.created_at desc limit greatest(1, least(coalesce(p_limit, 20), 50)); $$;
+revoke all on function public.list_footer_backups(integer) from public, anon;
+grant execute on function public.list_footer_backups(integer) to authenticated;
+
+create or replace function public.restore_footer_configuration(p_snapshot_id uuid)
+returns jsonb language plpgsql security definer set search_path = public, auth
+as $$
+declare v_snapshot jsonb;
+begin
+  if not public.has_role_capability('siteSettings') then raise exception 'Không có quyền siteSettings để khôi phục Footer.'; end if;
+  select snapshot into v_snapshot from public.footer_backup_snapshots where id = p_snapshot_id;
+  if v_snapshot is null then raise exception 'Không tìm thấy bản backup Footer.'; end if;
+  return public.save_footer_configuration(v_snapshot);
+end;
+$$;
+revoke all on function public.restore_footer_configuration(uuid) from public, anon;
+grant execute on function public.restore_footer_configuration(uuid) to authenticated;
+
+create or replace function public.subscribe_footer_newsletter(p_email text)
+returns jsonb language plpgsql security definer set search_path = public, auth
+as $$
+declare v_email text := lower(trim(coalesce(p_email, ''))); v_id uuid;
+begin
+  if v_email !~* '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]{2,}$' or length(v_email) > 254 then raise exception 'Email newsletter không hợp lệ.'; end if;
+  insert into public.footer_newsletter_subscribers(email, status, updated_at) values (v_email, 'subscribed', now()) on conflict (email_normalized) do update set status = 'subscribed', updated_at = now() returning id into v_id;
+  return jsonb_build_object('ok', true, 'id', v_id);
+end;
+$$;
+revoke all on function public.subscribe_footer_newsletter(text) from public;
+grant execute on function public.subscribe_footer_newsletter(text) to anon, authenticated;
+
+insert into public.footer_configs(singleton) values (true) on conflict (singleton) do nothing;
+insert into public.footer_columns(column_key, title, sort_order) values ('explore', 'Khám phá', 10), ('support', 'Hỗ trợ khách hàng', 20), ('policies', 'Chính sách', 30) on conflict (column_key) do nothing;
+insert into public.footer_links(column_id, link_key, label, href, sort_order)
+select c.id, x.link_key, x.label, x.href, x.sort_order from public.footer_columns c cross join (values ('catalog','Catalog','#products',10),('shops','Gian hàng','#shops',20),('sale','Flash Sale','#flash-sale',30),('orders','Đơn hàng của tôi','/orders.html',40)) x(link_key,label,href,sort_order) where c.column_key = 'explore' on conflict (column_id, link_key) do nothing;
+insert into public.footer_links(column_id, link_key, label, href, sort_order)
+select c.id, x.link_key, x.label, x.href, x.sort_order from public.footer_columns c cross join (values ('contact','Trung tâm hỗ trợ','/info.html?page=contact',10),('shipping','Giao hàng & đổi trả','/info.html?page=shipping-returns',20),('affiliate','Dashboard Affiliate','/affiliate.html',30)) x(link_key,label,href,sort_order) where c.column_key = 'support' on conflict (column_id, link_key) do nothing;
+insert into public.footer_links(column_id, link_key, label, href, sort_order)
+select c.id, x.link_key, x.label, x.href, x.sort_order from public.footer_columns c cross join (values ('privacy','Bảo mật dữ liệu','/info.html?page=privacy',10),('terms','Điều khoản sử dụng','/info.html?page=terms',20),('admin','Quản trị cửa hàng','/admin.html',30)) x(link_key,label,href,sort_order) where c.column_key = 'policies' on conflict (column_id, link_key) do nothing;
+insert into public.footer_social_links(social_key, label, href, icon, sort_order, is_visible) values ('github','GitHub','https://github.com/withnexora/nexora','github',10,true) on conflict (social_key) do nothing;
+insert into public.footer_payment_methods(method_key, label, sort_order) values ('vietqr','VietQR',10),('wallet','Ví điện tử',20),('cod','COD',30) on conflict (method_key) do nothing;
+insert into public.footer_shipping_methods(method_key, label, sort_order) values ('nationwide','Giao hàng toàn quốc',10),('tracking','Theo dõi hành trình',20) on conflict (method_key) do nothing;
+
+grant select on public.footer_configs, public.footer_columns, public.footer_links, public.footer_social_links, public.footer_payment_methods, public.footer_shipping_methods to anon, authenticated;
+grant select on public.footer_newsletter_subscribers, public.footer_backup_snapshots to authenticated;

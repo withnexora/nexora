@@ -1,0 +1,14 @@
+{
+  "routes": [
+    { "path": "/", "title": "NEXORA Tech Store" },
+    { "path": "/orders.html", "title": "Đơn hàng của tôi" },
+    { "path": "/affiliate.html", "title": "Affiliate Dashboard" },
+    { "path": "/info.html", "title": "Trung tâm thông tin" },
+    { "path": "/article.html", "title": "Bài viết" },
+    { "path": "/admin.html", "title": "NEXORA Command Deck" },
+    { "path": "/admin/footer", "title": "Footer Management" },
+    { "path": "/admin-en.html", "title": "NEXORA Command Deck English" },
+    { "path": "/admin-mantis.html", "title": "NEXORA Mantis Admin" },
+    { "path": "/admin-argon.html", "title": "NEXORA Argon Admin" }
+  ]
+}

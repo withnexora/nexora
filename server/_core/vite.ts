@@ -27,7 +27,11 @@ export async function setupVite(app: Express, server: Server) {
     try {
       const clientRoot = path.resolve(import.meta.dirname, "../..", "client");
       const pathname = url.split("?")[0] || "/";
-      const requestedTemplate = path.resolve(clientRoot, pathname === "/" ? "index.html" : pathname.replace(/^\//, ""));
+      const routeTemplates: Record<string, string> = {
+        "/admin/footer": "admin.html",
+        "/admin/footer/": "admin.html",
+      };
+      const requestedTemplate = path.resolve(clientRoot, routeTemplates[pathname] || (pathname === "/" ? "index.html" : pathname.replace(/^\//, "")));
       const clientTemplate = requestedTemplate.startsWith(clientRoot) && requestedTemplate.endsWith(".html") && fs.existsSync(requestedTemplate)
         ? requestedTemplate
         : path.resolve(clientRoot, "index.html");
@@ -58,6 +62,9 @@ export function serveStatic(app: Express) {
     );
   }
 
+  app.get(["/admin/footer", "/admin/footer/"], (_req, res) => {
+    res.sendFile(path.resolve(distPath, "admin.html"));
+  });
   app.use(express.static(distPath));
 
   // fall through to index.html if the file doesn't exist
