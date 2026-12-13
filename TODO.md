@@ -54,3 +54,11 @@ Chỉ duy trì và commit `supabase-unified.sql` làm SQL canonical. Database hi
 - [x] Asset chứng nhận: `client/public/media/footer/bct-da-dang-ky-1.png`, `bct-da-dang-ky-2.png`, `bct-fingerprint.png`.
 - [x] Supabase RPC runtime cho phép asset nội bộ hợp lệ, vẫn bắt buộc href xác thực BCT dùng HTTPS và giữ lại payment/shipping khi save.
 - [x] Smoke test HTTP 200 cho `/`, `/admin`, `/admin/`, `/admin/footer`, `/admin.html`, manifest, asset chứng nhận và `/healthz`.
+
+## 6. Demo Mode cho logo mẫu và dữ liệu giả lập
+
+- [x] Thêm `bct.demo_mode` trong `client/footer-config.js`, mặc định bật để các logo chứng nhận mẫu không bị hiểu là chứng nhận thật.
+- [x] Khi Demo Mode bật, Footer hiển thị cảnh báo rõ: đây là website demo/kiểm thử, logo chứng nhận và mọi thông tin không có giá trị pháp lý hoặc giao dịch thực tế.
+- [x] Cho phép chỉnh cảnh báo và liên hệ demo trong Admin Footer; có thể tắt trước khi dùng production.
+- [x] Thêm regression test cho cấu hình, renderer và Admin toggle.
+- [x] Đã đạt test, check, build, SQL layout, diff check và HTTP smoke tests.
