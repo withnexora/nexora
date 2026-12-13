@@ -62,3 +62,11 @@ Chỉ duy trì và commit `supabase-unified.sql` làm SQL canonical. Database hi
 - [x] Cho phép chỉnh cảnh báo và liên hệ demo trong Admin Footer; có thể tắt trước khi dùng production.
 - [x] Thêm regression test cho cấu hình, renderer và Admin toggle.
 - [x] Đã đạt test, check, build, SQL layout, diff check và HTTP smoke tests.
+
+## 7. Popup Demo Mode
+
+- [x] Thêm popup cảnh báo Demo Mode cố định ở góc phải màn hình.
+- [x] Hiển thị rõ website là bản demo/kiểm thử và dữ liệu không có giá trị pháp lý hoặc giao dịch.
+- [x] Gắn liên kết email `demo@mail.protechvn.io.vn` qua `mailto:`.
+- [x] Có nút đóng, responsive mobile và hỗ trợ `prefers-reduced-motion`.
+- [x] Đã kiểm tra screenshot desktop/mobile, test suite, typecheck và production build.

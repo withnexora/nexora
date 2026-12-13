@@ -112,7 +112,10 @@ export const DEFAULT_FOOTER_CONFIG = {
   bct: {
     demo_mode: true,
     demo_notice: "ĐÂY LÀ WEBSITE DEMO / KIỂM THỬ — Logo chứng nhận và mọi thông tin hiển thị chỉ là mẫu, không có giá trị pháp lý hoặc giao dịch thực tế.",
-    demo_contact: "Liên hệ cấu hình demo: demo@nexora.vn",
+    demo_contact: "demo@mail.protechvn.io.vn",
+    demo_popup_enabled: true,
+    demo_popup_title: "WEBSITE DEMO / KIỂM THỬ",
+    demo_popup_message: "Bạn đang xem phiên bản kiểm thử. Logo chứng nhận và mọi thông tin hiển thị chỉ là dữ liệu mẫu, không có giá trị pháp lý hoặc giao dịch thực tế.",
     enabled: true,
     logo_url: "/media/footer/bct-da-dang-ky-1.png",
     href: "https://online.gov.vn/",
@@ -184,6 +187,9 @@ export function normalizeFooterConfig(source = {}) {
   output.bct.demo_mode = bool(input.bct?.demo_mode, base.bct.demo_mode);
   output.bct.demo_notice = text(output.bct.demo_notice, base.bct.demo_notice, 360);
   output.bct.demo_contact = text(output.bct.demo_contact, base.bct.demo_contact, 180);
+  output.bct.demo_popup_enabled = bool(input.bct?.demo_popup_enabled, base.bct.demo_popup_enabled);
+  output.bct.demo_popup_title = text(output.bct.demo_popup_title, base.bct.demo_popup_title, 120);
+  output.bct.demo_popup_message = text(output.bct.demo_popup_message, base.bct.demo_popup_message, 360);
   output.bct.href = text(output.bct.href, base.bct.href, 1000);
   output.bct.alt_text = text(output.bct.alt_text, base.bct.alt_text, 180);
   output.bct.company_label = text(output.bct.company_label, base.bct.company_label, 180);
