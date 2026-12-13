@@ -2,7 +2,7 @@
 
 ## Tiếng Việt
 
-Mantis Admin là giao diện quản trị phụ, độc lập với `admin.html` và `admin-en.html`. Mở giao diện tại `/admin-mantis.html`; bản online là `https://nexorashop-gpjdasbm.manus.space/admin-mantis.html`. Giao diện này dùng bố cục sidebar, topbar, card và responsive drawer theo phong cách Mantis Bootstrap, nhưng được viết thành entrypoint riêng trong NEXORA.
+Mantis Admin là giao diện quản trị phụ, độc lập với `admin.html` và `admin-en.html`. Mở giao diện tại `/admin-mantis.html`. Giao diện này dùng bố cục sidebar, topbar, card và responsive drawer theo phong cách Mantis Bootstrap, nhưng được viết thành entrypoint riêng trong NEXORA.
 
 Mantis Admin sử dụng cùng Supabase Auth, `client/supabase-config.js`, RPC `can_access_command_deck`, RPC `is_admin`, bảng role hiện có và RLS của NEXORA. Người dùng phải có quyền truy cập Command Deck; trang không cấp quyền, không tạo tài khoản Admin và không chứa service-role key. Nếu tài khoản không đủ quyền, trang sẽ từ chối truy cập.
 
